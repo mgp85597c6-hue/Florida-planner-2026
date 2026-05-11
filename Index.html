@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Florida 2026">
+<meta name="theme-color" content="#0d1f35">
+<title>🌴 Florida Holiday 2026</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #0d1f35; }
+  body { -webkit-tap-highlight-color: transparent; }
+  select { -webkit-appearance: auto; }
+  @keyframes slideIn { from{opacity:0;transform:translateY(-12px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  @keyframes shimmer { 0%{background-position:-400px 0} 100%{background-position:400px 0} }
+  @keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
+  select:focus { outline: none; box-shadow: 0 0 0 3px rgba(30,90,160,0.35); }
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 2px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useCallback, useEffect } = React;
+
+const CLUSTER_CONFIG = {
+  travel:    { color:"#fce4ec", accent:"#c62828", emoji:"✈" },
+  fixed:     { color:"#fff8e1", accent:"#e65100", emoji:"★" },
+  disney:    { color:"#e8f5e9", accent:"#2e7d32", emoji:"🏰" },
+  seaworld:  { color:"#e3f2fd", accent:"#1565c0", emoji:"🐋" },
+  universal: { color:"#f3e5f5", accent:"#6a1b9a", emoji:"🎢" },
+  water:     { color:"#fffde7", accent:"#f57f17", emoji:"💦" },
+  other:     { color:"#f5f5f5", accent:"#424242", emoji:"🧘" },
+};
+
+const SLOT_ICONS  = { breakfast:"🌅", morning:"☀️", lunch:"🌤", afternoon:"⛅", dinner:"🌇", evening:"🌆", night:"🌙" };
+const SLOT_LABELS = { breakfast:"Breakfast", morning:"Morning (Pre-noon)", lunch:"Lunch", afternoon:"Afternoon (12–5)", dinner:"Dinner", evening:"Evening (5–9)", night:"Night (9–12)" };
+
+const INITIAL_TRIP = [
+  {
+    id:1, date:"Sat 05 Sep", fixed:true, cluster:"travel", parking:"$0",
+    mainActivity:"✈ Arrival – VS73 Manchester→Orlando ~16:10",
+    notes:"Collect hire car, activate SunPass, grocery run, check in Orange Lake Resort.",
+    slots:{ breakfast:"On plane", morning:"VS73 departs Manchester 12:10", lunch:"On plane", afternoon:"VS73 arrives MCO ~16:10 – collect hire car & SunPass", dinner:"Olive Garden (en route to resort)", evening:"Target/Walmart – grocery run", night:"Check in Orange Lake Resort / settle in" },
+  },
+  {
+    id:2, date:"Sun 06 Sep", fixed:false, cluster:"seaworld", parking:"$0 FREE (SeaWorld)",
+    mainActivity:"SeaWorld Orlando",
+    notes:"SeaWorld on Sunday – free parking saves $35. Park opens 9am.",
+    slots:{ breakfast:"McDonalds / villa", morning:"SeaWorld Orlando – arrive at opening", lunch:"SeaWorld (included dining)", afternoon:"SeaWorld – rides & animal shows", dinner:"Cici's Pizza (I-Drive)", evening:"Winter Summerland Mini Golf (Disney area)", night:"Villa" },
+  },
+  {
+    id:3, date:"Mon 07 Sep", fixed:true, cluster:"seaworld", parking:"$0 FREE (Discovery Cove)",
+    mainActivity:"★ Discovery Cove (FIXED – all-inclusive)",
+    notes:"FIXED. All-inclusive: dolphin swim, snorkel, unlimited food & drinks. Cannot change.",
+    slots:{ breakfast:"Discovery Cove (all-inclusive included)", morning:"Discovery Cove – dolphin swim programme", lunch:"Discovery Cove (unlimited food & drinks included)", afternoon:"Discovery Cove – Explorer's Aviary, Grand Reef & beaches", dinner:"Pizza at villa", evening:"Villa – early night (big day!)", night:"Villa" },
+  },
+  {
+    id:4, date:"Tue 08 Sep", fixed:true, cluster:"disney", parking:"$35 (Magic Kingdom)",
+    mainActivity:"★ Magic Kingdom + MNSSHP (FIXED – booked)",
+    notes:"FIXED. MNSSHP booked. MK daytime quieter than normal on party days – arrive at rope drop!",
+    slots:{ breakfast:"Villa breakfast then head to MK early", morning:"Magic Kingdom – arrive at rope drop! Quieter than normal daytime", lunch:"**MK MNSSHP – in-park dining", afternoon:"Magic Kingdom – afternoon rides with shorter queues", dinner:"**MK MNSSHP – in-park dining / Be Our Guest", evening:"**MNSSHP – Halloween Party begins (separate ticket)", night:"**MNSSHP – Halloween Party until midnight" },
+  },
+  {
+    id:5, date:"Wed 09 Sep", fixed:false, cluster:"seaworld", parking:"$0 FREE (SeaWorld)",
+    mainActivity:"SeaWorld Orlando",
+    notes:"Wed = SeaWorld's 2nd quietest day. Aquatica directly across the street.",
+    slots:{ breakfast:"**All Day Dining SeaWorld (buy in advance)", morning:"SeaWorld Orlando – Wednesday very quiet", lunch:"**All Day Dining SeaWorld", afternoon:"Aquatica Water Park (directly across street – same free parking!)", dinner:"**Theatre Dinner on I-Drive", evening:"**Theatre Dinner / show", night:"Walmart run" },
+  },
+  {
+    id:6, date:"Thu 10 Sep", fixed:false, cluster:"universal", parking:"$30 Universal",
+    mainActivity:"Epic Universe",
+    notes:"Thu = best day for Epic Universe (quieter). Full day needed. Use Virtual Lines via app from opening.",
+    slots:{ breakfast:"Villa / grab breakfast en route", morning:"Epic Universe – arrive at opening, join virtual queues immediately", lunch:"Epic Universe dining (book via app)", afternoon:"Epic Universe – Super Nintendo World / Ministry of Magic", dinner:"Epic Universe – evening shows & atmosphere", evening:"Epic Universe / Universal CityWalk", night:"Villa" },
+  },
+  {
+    id:7, date:"Fri 11 Sep", fixed:false, cluster:"disney", parking:"$35 Disney (all 4 parks)",
+    mainActivity:"Epcot – Food & Wine Festival",
+    notes:"Epcot Food & Wine Festival just started (runs Sept–Nov). Fri quieter than weekend. ONE Disney parking fee.",
+    slots:{ breakfast:"**Biergarten Restaurant Epcot (book ADR now!)", morning:"Epcot – Food & Wine Festival booths open", lunch:"**Biergarten Restaurant Epcot", afternoon:"Epcot – World Showcase pavilions & festival", dinner:"**Biergarten Restaurant (evening seating)", evening:"Epcot – World Showcase evening entertainment", night:"Villa" },
+  },
+  {
+    id:8, date:"Sat 12 Sep", fixed:false, cluster:"water", parking:"$35 Disney (all 4 parks)",
+    mainActivity:"Typhoon Lagoon",
+    notes:"Accept Sat crowds. Water parks good choice – afternoon storms thin crowds naturally.",
+    slots:{ breakfast:"Golden Corral (great value buffet)", morning:"Typhoon Lagoon – arrive early before it fills up", lunch:"Typhoon Lagoon (in-park dining)", afternoon:"Typhoon Lagoon – afternoon storms often thin the crowds!", dinner:"**Top Golf (I-Drive – book ahead)", evening:"**Top Golf", night:"Villa" },
+  },
+  {
+    id:9, date:"Sun 13 Sep", fixed:false, cluster:"disney", parking:"$35 Disney (all 4 parks)",
+    mainActivity:"Hollywood Studios",
+    notes:"Hollywood Studios – Sunday quieter than Saturday. Book Sci-Fi Dine ADR 60 days ahead!",
+    slots:{ breakfast:"Bob Evans / villa", morning:"Hollywood Studios – Sunday quieter than Saturday", lunch:"Hollywood Studios – Docking Bay 7 or Backlot Express", afternoon:"Hollywood Studios – Star Wars: Galaxy's Edge", dinner:"**Sci-Fi Dine In Theater (book ADR 60 days ahead!)", evening:"Hollywood Studios – Fantasmic! evening show", night:"Hollywood Studios – Fantasmic!" },
+  },
+  {
+    id:10, date:"Mon 14 Sep", fixed:false, cluster:"seaworld", parking:"$0 FREE (SeaWorld lot + free BG shuttle)",
+    mainActivity:"Busch Gardens Tampa",
+    notes:"MON = quietest Busch Gardens day! Free SeaWorld parking + free shuttle = zero transport cost. Reserve shuttle: 800-221-1339.",
+    slots:{ breakfast:"**All Day Dining Busch Gardens (pre-purchase)", morning:"Park at SeaWorld (FREE) → free shuttle to Busch Gardens Tampa", lunch:"**All Day Dining Busch Gardens", afternoon:"Busch Gardens Tampa – Monday very quiet!", dinner:"**All Day Dining Busch Gardens", evening:"Shuttle back from BG to SeaWorld car park", night:"Villa" },
+  },
+  {
+    id:11, date:"Tue 15 Sep", fixed:false, cluster:"other", parking:"$0 (on-site)",
+    mainActivity:"Orange Lake Resort (rest day)",
+    notes:"Mid-trip rest day. Orange Lake has pools, lazy river, mini golf, tennis, sports courts.",
+    slots:{ breakfast:"Orange Lake Resort – leisurely breakfast", morning:"Orange Lake pools / lazy river", lunch:"Orange Lake Resort – on-site dining", afternoon:"Orange Lake Resort – pool or mini golf", dinner:"**Señor Frogs (I-Drive)", evening:"Pirates Cove Mini Golf (I-Drive)", night:"Villa" },
+  },
+  {
+    id:12, date:"Wed 16 Sep", fixed:false, cluster:"disney", parking:"$35 Disney (all 4 parks)",
+    mainActivity:"Animal Kingdom incl. Safari",
+    notes:"Wed = Disney's quietest day. Animal Kingdom closes ~8pm – arrive early! Book Kilimanjaro Safari first.",
+    slots:{ breakfast:"iHOP (I-Drive)", morning:"Animal Kingdom – Kilimanjaro Safari FIRST (book Lightning Lane!)", lunch:"Animal Kingdom – Flame Tree BBQ", afternoon:"Animal Kingdom – rides, shows, Flight of Passage", dinner:"Cheddars (good value, nearby)", evening:"Villa (AK closes ~8pm)", night:"Villa" },
+  },
+  {
+    id:13, date:"Thu 17 Sep", fixed:false, cluster:"disney", parking:"$35 Disney (all 4 parks)",
+    mainActivity:"Magic Kingdom",
+    notes:"Thursday good for Magic Kingdom – avoid Monday (busiest MK day). Stay for Happily Ever After fireworks ~9:20pm!",
+    slots:{ breakfast:"Golden Corral (buffet)", morning:"Magic Kingdom – Thursday much quieter than Monday!", lunch:"Magic Kingdom – Columbia Harbour House or Be Our Guest", afternoon:"Magic Kingdom – classics & Tomorrowland", dinner:"Magic Kingdom – stay for fireworks", evening:"Happily Ever After fireworks ~9:20pm!", night:"Dave & Busters (I-Drive – late night fun)" },
+  },
+  {
+    id:14, date:"Fri 18 Sep", fixed:true, cluster:"travel", parking:"$0",
+    mainActivity:"✈ Departure – VS74 MCO→Manchester 20:30",
+    notes:"Arrive MCO by 17:30 (3hrs before). Return hire car before check-in. Enjoy final morning!",
+    slots:{ breakfast:"Villa – final Florida breakfast", morning:"Disney Springs (free entry) / Orange Lake pool / last shops", lunch:"Quick lunch / pack remaining items", afternoon:"Return hire car → arrive MCO by 17:30", dinner:"Airport / on plane", evening:"VS74 departs MCO 20:30", night:"VS74 overnight flight to Manchester" },
+  },
+];
+
+const MAIN_OPTIONS = [
+  "SeaWorld Orlando","Aquatica Water Park","Busch Gardens Tampa",
+  "Epic Universe","Universal Studios Florida","Islands of Adventure",
+  "Epcot – Food & Wine Festival","Hollywood Studios","Animal Kingdom",
+  "Magic Kingdom","Typhoon Lagoon","Blizzard Beach",
+  "Disney Springs (free)","Orange Lake Resort (rest day)","I-Drive / Shopping",
+];
+
+function getCluster(act) {
+  if (!act) return "other";
+  const a = act.toLowerCase();
+  if (a.includes("seaworld")||a.includes("aquatica")||a.includes("discovery cove")||a.includes("busch gardens")) return "seaworld";
+  if (a.includes("universal")||a.includes("epic universe")||a.includes("islands of adventure")) return "universal";
+  if (a.includes("typhoon")||a.includes("blizzard")) return "water";
+  if (a.includes("epcot")||a.includes("hollywood studios")||a.includes("animal kingdom")||a.includes("magic kingdom")||a.includes("disney springs")) return "disney";
+  return "other";
+}
+
+function getParking(act) {
+  if (!act) return "–";
+  const a = act.toLowerCase();
+  if (a.includes("discovery cove")||a.includes("disney springs")||a.includes("orange lake")||a.includes("i-drive")||a.includes("shopping")) return "$0 FREE";
+  if (a.includes("seaworld")||a.includes("aquatica")) return "$0 FREE (SeaWorld)";
+  if (a.includes("busch gardens")) return "$0 FREE (SeaWorld lot + free BG shuttle)";
+  if (a.includes("universal")||a.includes("epic universe")||a.includes("islands of adventure")) return "$30 Universal";
+  if (a.includes("epcot")||a.includes("hollywood studios")||a.includes("animal kingdom")||a.includes("magic kingdom")||a.includes("typhoon")||a.includes("blizzard")) return "$35 Disney (all 4 parks)";
+  return "$0";
+}
+
+const SYSTEM_PROMPT = `You are an expert Florida theme park trip planner for a UK family staying at Orange Lake Resort, Orlando, Sept 5-19 2026, hire car + SunPass.
+
+CLUSTERS (keep same-cluster on same day to minimise travel):
+- Disney: Magic Kingdom, Epcot, Hollywood Studios, Animal Kingdom, Typhoon Lagoon, Blizzard Beach, Disney Springs. ONE $35/day parking covers ALL 4.
+- SeaWorld: SeaWorld Orlando, Aquatica (directly across street). FREE parking.
+- Busch Gardens Tampa: 75min drive OR FREE daily shuttle from SeaWorld car park (800-221-1339). Always standalone day, best Monday.
+- Universal: Universal Studios FL, Islands of Adventure, Epic Universe. $30/day.
+
+CROWD DATA (September = quietest month):
+- Quietest days: Tue, Wed, Thu. Magic Kingdom: AVOID Monday. Best: Thursday.
+- Animal Kingdom: Wednesday quietest Disney day. Closes ~8pm.
+- Epic Universe: Thursday best. Virtual lines via app. Full day needed.
+- SeaWorld/Aquatica: Tuesday/Wednesday quietest.
+- Busch Gardens: Monday quietest.
+
+FIXED: Day 1 arrival, Day 3 Discovery Cove, Day 4 MNSSHP at MK, Day 14 departure.
+
+RESTAURANTS: Breakfast: McDonalds, Bob Evans, iHOP, Golden Corral, villa. SeaWorld/BG: **All Day Dining. Epcot: **Biergarten (ADR). HS: **Sci-Fi Dine In (ADR 60 days!). MK: **Be Our Guest (ADR). AK: Flame Tree BBQ. Evening: Senor Frogs, Dave & Busters, **Top Golf, Olive Garden, Cheddars, Cici's Pizza, Pirates Cove mini golf. Prefix advance items with **.
+
+RULES: Never repeat done activities. Keep clusters together. Busch Gardens = standalone day. Include rest day at Orange Lake if not done. Be specific with names.
+
+Return ONLY valid JSON, no markdown:
+{"days":[{"dayId":5,"mainActivity":"SeaWorld Orlando","parking":"$0 FREE (SeaWorld)","cluster":"seaworld","slots":{"breakfast":"McDonalds drive-through","morning":"SeaWorld Orlando – arrive at opening","lunch":"**All Day Dining SeaWorld","afternoon":"Aquatica Water Park (across street, same free parking)","dinner":"Cici's Pizza on I-Drive","evening":"Winter Summerland Mini Golf","night":"Villa"},"reasoning":"Wednesday is SeaWorld second quietest day.","tip":"Buy All Day Dining add-on before you travel."}]}`;
+
+function buildPrompt(schedule, changedDayId) {
+  const done = schedule.filter(d=>!d.fixed&&d.id<changedDayId).map(d=>d.mainActivity);
+  const fixed = schedule.filter(d=>d.fixed).map(d=>`Day ${d.id} (${d.date}): ${d.mainActivity}`);
+  const today = schedule.find(d=>d.id===changedDayId);
+  const remaining = schedule.filter(d=>!d.fixed&&d.id>=changedDayId);
+  return `ALREADY DONE (do NOT repeat): ${done.length?done.join(", "):"None"}
+FIXED: ${fixed.join(" | ")}
+TODAY Day ${changedDayId} (${today?.date}): User chose "${today?.mainActivity}"
+REMAINING days to re-optimise: ${remaining.map(d=>`Day ${d.id} (${d.date}): "${d.mainActivity}"`).join(", ")}
+Re-optimise ALL days ${remaining.map(d=>d.id).join(",")}. Keep Day ${changedDayId} as "${today?.mainActivity}". Include all 7 slots with specific names. Flag advance bookings with **.`;
+}
+
+function App() {
+  const [schedule, setSchedule] = useState(INITIAL_TRIP.map(d=>({...d,slots:{...d.slots}})));
+  const [loadingDay, setLoadingDay] = useState(null);
+  const [expandedDays, setExpandedDays] = useState(new Set([2]));
+  const [toast, setToast] = useState(null);
+  const [aiMeta, setAiMeta] = useState({});
+
+  const showToast = (msg, type="success") => {
+    setToast({msg,type});
+    setTimeout(()=>setToast(null),5000);
+  };
+
+  const toggleExpand = (id) => {
+    setExpandedDays(prev=>{
+      const next = new Set(prev);
+      next.has(id)?next.delete(id):next.add(id);
+      return next;
+    });
+  };
+
+  const handleChange = useCallback(async (dayId, newActivity) => {
+    const newCluster = getCluster(newActivity);
+    const newParking = getParking(newActivity);
+    const updated = schedule.map(d=>d.id===dayId?{...d,mainActivity:newActivity,cluster:newCluster,parking:newParking}:d);
+    setSchedule(updated);
+    setLoadingDay(dayId);
+    setExpandedDays(prev=>new Set([...prev,dayId]));
+
+    try {
+      const res = await fetch("https://api.anthropic.com/v1/messages",{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({
+          model:"claude-sonnet-4-20250514",
+          max_tokens:3000,
+          system:SYSTEM_PROMPT,
+          messages:[{role:"user",content:buildPrompt(updated,dayId)}],
+        }),
+      });
+      const data = await res.json();
+      const raw = data.content?.map(b=>b.text||"").join("").trim().replace(/```json|```/g,"").trim();
+      const parsed = JSON.parse(raw);
+      const newMeta={...aiMeta};
+      const final = updated.map(d=>{
+        if(d.fixed) return d;
+        const s=parsed.days?.find(x=>x.dayId===d.id);
+        if(!s) return d;
+        newMeta[d.id]={reasoning:s.reasoning,tip:s.tip};
+        return{...d,
+          mainActivity:d.id===dayId?newActivity:(s.mainActivity||d.mainActivity),
+          parking:d.id===dayId?newParking:(s.parking||getParking(s.mainActivity)),
+          cluster:d.id===dayId?newCluster:(s.cluster||getCluster(s.mainActivity)),
+          slots:s.slots||d.slots,
+        };
+      });
+      setSchedule(final);
+      setAiMeta(newMeta);
+      showToast("✨ Schedule re-optimised! All remaining days updated.");
+    } catch(e) {
+      showToast("⚠️ Could not reach AI – your choice was saved.","error");
+    } finally {
+      setLoadingDay(null);
+    }
+  },[schedule,aiMeta]);
+
+  const totalParking = schedule.reduce((s,d)=>{
+    const m=d.parking?.match(/\$(\d+)/); return s+(m?parseInt(m[1]):0);
+  },0);
+
+  const S = {
+    page:{ fontFamily:"Georgia,serif", background:"linear-gradient(160deg,#0d1f35 0%,#1a3a5c 50%,#0d1f35 100%)", minHeight:"100vh" },
+    header:{ background:"linear-gradient(90deg,#071628,#1e3a5f,#071628)", borderBottom:"3px solid #f9a825", padding:"20px 16px 16px", textAlign:"center" },
+    h1:{ margin:0, fontSize:22, fontWeight:"bold", color:"#fff", letterSpacing:1 },
+    subtitle:{ fontSize:11, color:"#aecde8", marginTop:4, fontFamily:"Calibri,sans-serif" },
+    statsRow:{ display:"flex", justifyContent:"center", gap:10, marginTop:12, flexWrap:"wrap" },
+    stat:{ background:"rgba(255,255,255,0.07)", border:"1px solid rgba(249,168,37,0.35)", borderRadius:10, padding:"6px 12px", textAlign:"center" },
+    statVal:{ fontSize:17, fontWeight:"bold", color:"#f9a825" },
+    statLbl:{ fontSize:8, color:"#aecde8", fontFamily:"Calibri,sans-serif", textTransform:"uppercase", letterSpacing:1 },
+    legend:{ display:"flex", gap:5, padding:"8px 14px", flexWrap:"wrap", justifyContent:"center", background:"rgba(0,0,0,0.25)", borderBottom:"1px solid rgba(255,255,255,0.08)" },
+    legendBadge:(c)=>({ background:c.color, color:c.accent, padding:"3px 8px", borderRadius:20, fontSize:9, fontFamily:"Calibri,sans-serif", fontWeight:"bold", border:`1px solid ${c.accent}40` }),
+    days:{ padding:"12px 12px 8px", maxWidth:860, margin:"0 auto" },
+    dayCard:(cfg,isChanging,isReopt)=>({
+      marginBottom:10, borderRadius:14, overflow:"hidden",
+      background:cfg.color,
+      border:`2px solid ${isChanging?cfg.accent:cfg.accent+"55"}`,
+      opacity:isReopt?0.5:1,
+      transition:"all 0.4s ease",
+      boxShadow:isChanging?`0 0 22px ${cfg.accent}70`:"0 2px 10px rgba(0,0,0,0.25)",
+    }),
+    dayHeader:{ display:"grid", gridTemplateColumns:"72px 1fr auto", alignItems:"center", padding:"10px 12px", gap:10, cursor:"pointer" },
+    dateBadge:(accent)=>({ background:accent, color:"#fff", borderRadius:10, padding:"5px 4px", textAlign:"center", fontFamily:"Calibri,sans-serif" }),
+    dateDay:{ fontSize:18, fontWeight:"bold", lineHeight:1 },
+    dateMon:{ fontSize:7, letterSpacing:1, opacity:0.8, textTransform:"uppercase" },
+    dateDow:{ fontSize:7, opacity:0.8 },
+    actLabel:(accent)=>({ fontSize:9, fontFamily:"Calibri,sans-serif", color:accent, textTransform:"uppercase", letterSpacing:1, marginBottom:3, display:"flex", alignItems:"center", gap:5, flexWrap:"wrap" }),
+    lockedBadge:(accent)=>({ background:accent, color:"#fff", padding:"1px 5px", borderRadius:8, fontSize:8 }),
+    actFixed:{ fontSize:12, fontWeight:"bold", color:"#1a2d42", fontFamily:"Calibri,sans-serif" },
+    select:(accent)=>({ background:"#fff", border:`2px solid ${accent}`, borderRadius:8, padding:"5px 8px", fontSize:12, fontFamily:"Calibri,sans-serif", color:"#1a2d42", fontWeight:"bold", cursor:"pointer", outline:"none", width:"100%" }),
+    parking:(isFree)=>({ fontSize:10, marginTop:3, fontWeight:"bold", fontFamily:"Calibri,sans-serif", color:isFree?"#2e7d32":"#b71c1c" }),
+    arrow:(expanded)=>({ fontSize:18, transition:"transform 0.25s", transform:expanded?"rotate(180deg)":"rotate(0deg)", userSelect:"none" }),
+    expanded:{ borderTop:"1px solid rgba(0,0,0,0.1)" },
+    slotsWrap:{ padding:"10px 12px 6px" },
+    slotRow:{ display:"grid", gridTemplateColumns:"120px 1fr", gap:6, marginBottom:5, alignItems:"start" },
+    slotLabel:(accent)=>({ display:"flex", alignItems:"center", gap:4, background:accent+"1a", borderRadius:6, padding:"4px 7px", fontFamily:"Calibri,sans-serif", flexShrink:0 }),
+    slotLabelTxt:(accent)=>({ fontSize:8, fontWeight:"bold", color:accent, textTransform:"uppercase", letterSpacing:0.3 }),
+    slotVal:{ fontFamily:"Calibri,sans-serif", fontSize:11, color:"#1a2d42", padding:"4px 0", display:"flex", alignItems:"flex-start", gap:5, flexWrap:"wrap" },
+    bookBadge:{ background:"#e65100", color:"#fff", fontSize:7, padding:"1px 4px", borderRadius:4, fontWeight:"bold", letterSpacing:0.3, whiteSpace:"nowrap", flexShrink:0, marginTop:2 },
+    tipBox:(accent)=>({ margin:"0 12px 10px", background:accent+"15", borderLeft:`3px solid ${accent}`, borderRadius:"0 8px 8px 0", padding:"7px 10px", fontFamily:"Calibri,sans-serif" }),
+    shimmer:(accent)=>({ height:3, background:`linear-gradient(90deg,transparent,${accent},transparent)`, backgroundSize:"400px 100%", animation:"shimmer 1.2s infinite linear" }),
+    footer:{ maxWidth:860, margin:"0 auto 28px", padding:"0 12px" },
+    footerBox:{ background:"rgba(255,255,255,0.05)", border:"1px solid rgba(249,168,37,0.3)", borderRadius:14, padding:"12px 14px", fontFamily:"Calibri,sans-serif", fontSize:10, color:"#aecde8", lineHeight:1.8 },
+    footerTitle:{ color:"#f9a825", fontWeight:"bold", fontSize:11, marginBottom:6 },
+    toast:(type)=>({ position:"fixed", top:12, right:12, left:12, zIndex:9999, background:type==="error"?"#b71c1c":"#1b5e20", color:"#fff", padding:"10px 16px", borderRadius:10, boxShadow:"0 4px 20px rgba(0,0,0,0.5)", fontSize:12, fontFamily:"Calibri,sans-serif", animation:"slideIn 0.3s ease" }),
+  };
+
+  return (
+    <div style={S.page}>
+      {toast && <div style={S.toast(toast.type)}>{toast.msg}</div>}
+
+      {/* HEADER */}
+      <div style={S.header}>
+        <div style={{fontSize:9,letterSpacing:4,color:"#f9a825",fontFamily:"Calibri,sans-serif",textTransform:"uppercase",marginBottom:3}}>AI-Powered Trip Planner</div>
+        <h1 style={S.h1}>🌴 Florida Holiday · September 2026</h1>
+        <div style={S.subtitle}>Orange Lake Resort · Hire car + SunPass · Sept 5–19</div>
+        <div style={S.statsRow}>
+          {[["14","Days"],["4","Fixed"],["10","Choices"],[`~$${totalParking}`,"Parking"]].map(([v,l])=>(
+            <div key={l} style={S.stat}>
+              <div style={S.statVal}>{v}</div>
+              <div style={S.statLbl}>{l}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* LEGEND */}
+      <div style={S.legend}>
+        {Object.entries(CLUSTER_CONFIG).map(([k,c])=>(
+          <div key={k} style={S.legendBadge(c)}>{c.emoji} {k.charAt(0).toUpperCase()+k.slice(1)}</div>
+        ))}
+        <div style={{background:"#e8eaf6",color:"#283593",padding:"3px 8px",borderRadius:20,fontSize:9,fontFamily:"Calibri,sans-serif",fontWeight:"bold"}}>🤖 Change dropdown → AI re-optimises remaining days</div>
+      </div>
+
+      {/* DAYS */}
+      <div style={S.days}>
+        {schedule.map((day)=>{
+          const cfg = CLUSTER_CONFIG[day.cluster]||CLUSTER_CONFIG.other;
+          const isExpanded = expandedDays.has(day.id);
+          const isReopt = loadingDay!==null && day.id>loadingDay;
+          const isChanging = loadingDay===day.id;
+          const meta = aiMeta[day.id];
+          const parkFree = day.parking?.includes("FREE")||day.parking==="$0";
+          const parts = day.date.split(" ");
+
+          return (
+            <div key={day.id} style={S.dayCard(cfg,isChanging,isReopt)}>
+              {/* Header row */}
+              <div style={S.dayHeader} onClick={()=>toggleExpand(day.id)}>
+                {/* Date badge */}
+                <div style={S.dateBadge(cfg.accent)}>
+                  <div style={S.dateMon}>{parts.slice(1).join(" ")}</div>
+                  <div style={S.dateDay}>{parts[1]}</div>
+                  <div style={S.dateDow}>{parts[0]}</div>
+                </div>
+
+                {/* Activity */}
+                <div onClick={e=>!day.fixed&&e.stopPropagation()}>
+                  <div style={S.actLabel(cfg.accent)}>
+                    {cfg.emoji} Day {day.id}
+                    {day.fixed && <span style={S.lockedBadge(cfg.accent)}>LOCKED</span>}
+                    {isChanging && <span style={{color:cfg.accent,fontSize:9,animation:"pulse 1s infinite"}}>🤖 Re-optimising…</span>}
+                  </div>
+                  {day.fixed
+                    ? <div style={S.actFixed}>{day.mainActivity}</div>
+                    : <select
+                        value={day.mainActivity}
+                        disabled={loadingDay!==null}
+                        onChange={e=>handleChange(day.id,e.target.value)}
+                        style={S.select(cfg.accent)}
+                      >
+                        {MAIN_OPTIONS.map(o=><option key={o} value={o}>{o}</option>)}
+                      </select>
+                  }
+                  <div style={S.parking(parkFree)}>🅿️ {day.parking}</div>
+                </div>
+
+                <div style={S.arrow(isExpanded)}>▾</div>
+              </div>
+
+              {/* Expanded slots */}
+              {isExpanded && (
+                <div style={S.expanded}>
+                  <div style={S.slotsWrap}>
+                    {Object.entries(SLOT_LABELS).map(([k,lbl])=>{
+                      const raw = day.slots?.[k]||"–";
+                      const isAdv = raw.startsWith("**");
+                      const txt = isAdv?raw.slice(2):raw;
+                      return (
+                        <div key={k} style={S.slotRow}>
+                          <div style={S.slotLabel(cfg.accent)}>
+                            <span style={{fontSize:12}}>{SLOT_ICONS[k]}</span>
+                            <span style={S.slotLabelTxt(cfg.accent)}>{lbl}</span>
+                          </div>
+                          <div style={S.slotVal}>
+                            {isAdv && <span style={S.bookBadge}>BOOK AHEAD</span>}
+                            <span>{txt}</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {(meta||day.notes) && (
+                    <div style={S.tipBox(cfg.accent)}>
+                      {meta?.reasoning && (
+                        <div style={{fontSize:10,color:"#1a2d42",marginBottom:3}}>
+                          <strong style={{color:cfg.accent}}>Why this day?</strong> {meta.reasoning}
+                        </div>
+                      )}
+                      {(meta?.tip||day.notes) && (
+                        <div style={{fontSize:10,color:"#1a2d42"}}>
+                          💡 <strong>Tip:</strong> {meta?.tip||day.notes}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {isReopt && loadingDay!==null && <div style={S.shimmer(cfg.accent)}/>}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* FOOTER */}
+      <div style={S.footer}>
+        <div style={S.footerBox}>
+          <div style={S.footerTitle}>📌 Key Reminders</div>
+          <div>★ <strong style={{color:"#fff"}}>Book NOW:</strong> Sci-Fi Dine In (HS) · Biergarten (Epcot) · Be Our Guest (MK) · Kilimanjaro Safari Lightning Lane (AK)</div>
+          <div>★ <strong style={{color:"#fff"}}>Busch Gardens shuttle:</strong> Reserve FREE shuttle from SeaWorld car park · Call 800-221-1339</div>
+          <div>★ <strong style={{color:"#fff"}}>Disney parking:</strong> ONE $35 fee covers ALL 4 Disney parks all day</div>
+          <div>★ <strong style={{color:"#fff"}}>Epic Universe:</strong> Download Universal app · Use Virtual Line from park open · Allow a full day</div>
+          <div>★ <strong style={{color:"#fff"}}>BOOK AHEAD badge</strong> = purchase or reserve before you travel</div>
+          <div>★ <strong style={{color:"#fff"}}>Tap any day</strong> to expand full schedule · Change dropdown → AI re-optimises</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
